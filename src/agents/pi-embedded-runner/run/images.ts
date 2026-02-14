@@ -2,6 +2,7 @@ import type { ImageContent } from "@mariozechner/pi-ai";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SandboxFsBridge } from "../../sandbox/fs-bridge.js";
+import { normalizeMimeType } from "../../../media/input-files.js";
 import { resolveUserPath } from "../../../utils.js";
 import { loadWebMedia } from "../../../web/media.js";
 import { sanitizeImageBlocks } from "../../tool-images.js";
@@ -238,7 +239,7 @@ export async function loadImageFromRef(
 
     // EXIF orientation is already normalized by loadWebMedia -> resizeToJpeg
     // Default to JPEG since optimization converts images to JPEG format
-    const mimeType = media.contentType ?? "image/jpeg";
+    const mimeType = normalizeMimeType(media.contentType) ?? "image/jpeg";
     const data = media.buffer.toString("base64");
 
     return { type: "image", data, mimeType };
