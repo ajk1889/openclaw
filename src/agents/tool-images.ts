@@ -172,6 +172,12 @@ export async function sanitizeContentBlocksImages(
     try {
       const inferredMimeType = inferMimeTypeFromBase64(data);
       const mimeType = inferredMimeType ?? block.mimeType;
+
+      if (!mimeType.startsWith("image/")) {
+        out.push(block);
+        continue;
+      }
+
       const resized = await resizeImageBase64IfNeeded({
         base64: data,
         mimeType,

@@ -502,6 +502,37 @@ export async function applyMediaUnderstanding(params: {
       ctx.MediaUnderstandingDecisions = [...(ctx.MediaUnderstandingDecisions ?? []), ...decisions];
     }
 
+    const nativeMediaIndexes = new Set<number>();
+    for (const decision of decisions) {
+      if (decision.outcome === "skipped") {
+        for (const att of decision.attachments) {
+          if (att.attempts.some((a) => a.reason === "native handling enabled")) {
+            nativeMediaIndexes.add(att.attachmentIndex);
+          }
+        }
+      }
+    }
+
+    if (nativeMediaIndexes.size > 0) {
+      const nativePlaceholders: string[] = [];
+      for (const index of nativeMediaIndexes) {
+        const att = attachments.find((a) => a.index === index);
+        if (att) {
+          const source = att.path ?? att.url;
+          if (source) {
+            nativePlaceholders.push(`[Media: source: ${source}]`);
+          }
+        }
+      }
+      if (nativePlaceholders.length > 0) {
+        ctx.Body = (ctx.Body ? ctx.Body + "\n\n" : "") + nativePlaceholders.join("\n");
+        finalizeInboundContext(ctx, {
+          forceBodyForAgent: true,
+          forceBodyForCommands: true,
+        });
+      }
+    }
+
     if (outputs.length > 0) {
       ctx.Body = formatMediaUnderstandingBody({ body: ctx.Body, outputs });
       const audioOutputs = outputs.filter((output) => output.kind === "audio.transcription");
@@ -526,6 +557,9 @@ export async function applyMediaUnderstanding(params: {
         .filter((output) => output.kind === "audio.transcription")
         .map((output) => output.attachmentIndex),
     );
+    for (const index of nativeMediaIndexes) {
+      audioAttachmentIndexes.add(index);
+    }
     const fileBlocks = await extractFileBlocks({
       attachments,
       cache,

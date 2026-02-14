@@ -648,6 +648,36 @@ export async function runCapability(params: {
     };
   }
 
+  if (config?.native) {
+    if (shouldLogVerbose()) {
+      logVerbose(`Skipping ${capability} transcription: native handling enabled`);
+    }
+    const attachmentPolicy = config?.attachments;
+    const selected = selectAttachments({
+      capability,
+      attachments: params.media,
+      policy: attachmentPolicy,
+    });
+    return {
+      outputs: [],
+      decision: {
+        capability,
+        outcome: "skipped",
+        attachments: selected.map((item) => ({
+          attachmentIndex: item.index,
+          attempts: [
+            {
+              type: "provider",
+              provider: "native",
+              outcome: "skipped",
+              reason: "native handling enabled",
+            },
+          ],
+        })),
+      },
+    };
+  }
+
   const attachmentPolicy = config?.attachments;
   const selected = selectAttachments({
     capability,

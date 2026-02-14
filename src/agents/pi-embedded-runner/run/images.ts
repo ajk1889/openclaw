@@ -26,6 +26,9 @@ const IMAGE_EXTENSIONS = new Set([
 /**
  * Result of detecting an image reference in text.
  */
+/**
+ * Result of detecting an image reference in text.
+ */
 export interface DetectedImageRef {
   /** The raw matched string from the prompt */
   raw: string;
@@ -35,6 +38,8 @@ export interface DetectedImageRef {
   resolved: string;
   /** Index of the message this ref was found in (for history images) */
   messageIndex?: number;
+  /** Whether this is a generic media reference (bypasses extension checks) */
+  isMedia?: boolean;
 }
 
 /**
@@ -65,6 +70,7 @@ async function sanitizeImagesWithLog(
  * - Home paths: ~/Pictures/screenshot.png
  * - file:// URLs: file:///path/to/image.png
  * - Message attachments: [Image: source: /path/to/image.jpg]
+ * - Media attachments: [Media: source: /path/to/audio.ogg]
  *
  * @param prompt The user prompt text to scan
  * @returns Array of detected image references
@@ -74,7 +80,7 @@ export function detectImageReferences(prompt: string): DetectedImageRef[] {
   const seen = new Set<string>();
 
   // Helper to add a path ref
-  const addPathRef = (raw: string) => {
+  const addPathRef = (raw: string, isMedia = false) => {
     const trimmed = raw.trim();
     if (!trimmed || seen.has(trimmed.toLowerCase())) {
       return;
@@ -82,12 +88,12 @@ export function detectImageReferences(prompt: string): DetectedImageRef[] {
     if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
       return;
     }
-    if (!isImageExtension(trimmed)) {
+    if (!isMedia && !isImageExtension(trimmed)) {
       return;
     }
     seen.add(trimmed.toLowerCase());
     const resolved = trimmed.startsWith("~") ? resolveUserPath(trimmed) : trimmed;
-    refs.push({ raw: trimmed, type: "path", resolved });
+    refs.push({ raw: trimmed, type: "path", resolved, isMedia });
   };
 
   // Pattern for [media attached: path (type) | url] or [media attached N/M: path (type) | url] format
@@ -122,6 +128,15 @@ export function detectImageReferences(prompt: string): DetectedImageRef[] {
     const raw = match[1]?.trim();
     if (raw) {
       addPathRef(raw);
+    }
+  }
+
+  // Pattern for [Media: source: /path/...] format (generic)
+  const messageMediaPattern = /\[Media:\s*source:\s*([^\]]+)\]/gi;
+  while ((match = messageMediaPattern.exec(prompt)) !== null) {
+    const raw = match[1]?.trim();
+    if (raw) {
+      addPathRef(raw, true);
     }
   }
 
@@ -216,7 +231,7 @@ export async function loadImageFromRef(
         })
       : await loadWebMedia(targetPath, options?.maxBytes);
 
-    if (media.kind !== "image") {
+    if (media.kind !== "image" && !ref.isMedia) {
       log.debug(`Native image: not an image file: ${targetPath} (got ${media.kind})`);
       return null;
     }

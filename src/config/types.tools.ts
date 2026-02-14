@@ -72,6 +72,8 @@ export type MediaUnderstandingModelConfig = {
 export type MediaUnderstandingConfig = {
   /** Enable media understanding when models are configured. */
   enabled?: boolean;
+  /** Skip transcription/processing and pass raw file to model (default: false). */
+  native?: boolean;
   /** Optional scope gating for understanding. */
   scope?: MediaUnderstandingScopeConfig;
   /** Default max bytes to send. */
